@@ -1,6 +1,6 @@
 {{define "categories/form"}}
 {{/* Shared by the new and edit pages. The type control reuses the ledger's
-     segmented filter; the budget hides for income (.category-form:has rule). */}}
+     segmented filter; only expenses show the budget (.category-form:has rule). */}}
 <div id="category-content" class="category-editor">
   <h2 class="ledger-title">{{if eq .Action "edit"}}Edit {{.Category.Name}}{{else}}New category{{end}}</h2>
 
@@ -105,13 +105,20 @@
           <span class="form-label" id="category-type-label">Type</span>
           <div class="type-filter" role="radiogroup" aria-labelledby="category-type-label">
             <label>
-              <input type="radio" name="type" value="charge" {{if ne .Category.Type.String "income"}}checked{{end}}>
+              <input type="radio" name="type" value="charge" {{if eq .Category.Type.String "charge"}}checked{{end}}>
               <span>Expense</span>
             </label>
             <label>
               <input type="radio" name="type" value="income" {{if eq .Category.Type.String "income"}}checked{{end}}>
               <span>Income</span>
             </label>
+            <label>
+              <input type="radio" name="type" value="investment" {{if eq .Category.Type.String "investment"}}checked{{end}}>
+              <span>Investment</span>
+            </label>
+          </div>
+          <div class="input-help investment-hint">
+            <span>Money you put aside, such as funds, stocks or a pension. Reports total it apart from spending.</span>
           </div>
         </div>
       {{end}}

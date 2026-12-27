@@ -645,3 +645,35 @@ func TestCreateEnhancedCategory_MonthAndBudget(t *testing.T) {
 		}
 	})
 }
+
+func TestServiceUpdate_ChargeToInvestmentKeepsExpenses(t *testing.T) {
+	logger := testutil.TestLogger(t)
+	s, user := testutil.SetupTestStorage(t, logger)
+	ctx := context.Background()
+
+	id, err := s.CreateCategory(ctx, user.ID(), "Funds", "broker", 10000, domain.ChargeCategory)
+	if err != nil {
+		t.Fatalf("Failed to create Category: %v", err)
+	}
+	if _, err = s.InsertExpenses(ctx, user.ID(), []domain.Expense{
+		domain.NewExpense(0, "bank", "broker transfer", "EUR", -1000, time.Now(), domain.ChargeType, &id),
+	}); err != nil {
+		t.Fatalf("Failed to insert test expenses: %v", err)
+	}
+
+	updated, _, _, err := New(s, logger).Update(ctx, user.ID(), id, "", "", "", "investment")
+	if err != nil {
+		t.Fatalf("Update returned error: %v", err)
+	}
+	if updated.Type() != domain.InvestmentCategory || updated.MonthlyBudget() != 0 {
+		t.Errorf("got type %s budget %d, want investment without budget", updated.Type(), updated.MonthlyBudget())
+	}
+
+	held, err := s.GetExpensesByCategory(ctx, user.ID(), id)
+	if err != nil {
+		t.Fatalf("Failed to get expenses: %v", err)
+	}
+	if len(held) != 1 {
+		t.Errorf("category holds %d expenses, want 1", len(held))
+	}
+}

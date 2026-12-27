@@ -14,9 +14,15 @@
   font-weight: var(--font-weight-semibold);
 }
 
+.investment {
+  color: var(--color-investment);
+  font-weight: var(--font-weight-semibold);
+}
+
 /* Ledger numerals — money always reads in mono ink */
 .income,
 .expense,
+.investment,
 .amount {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;

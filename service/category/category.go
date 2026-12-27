@@ -264,7 +264,7 @@ func (c *Service) Create(
 	}
 
 	monthlyBudget := form.MonthlyBudget
-	if form.Type == domain.IncomeCategory {
+	if form.Type == domain.IncomeCategory || form.Type == domain.InvestmentCategory {
 		// Budgets only make sense for spending.
 		monthlyBudget = 0
 	}
@@ -364,7 +364,7 @@ func (c *Service) Update(
 		}
 	}
 
-	if categoryType == domain.IncomeCategory {
+	if categoryType == domain.IncomeCategory || categoryType == domain.InvestmentCategory {
 		monthlyBudget = 0
 	}
 

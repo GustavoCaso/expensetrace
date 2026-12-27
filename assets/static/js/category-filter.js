@@ -2,8 +2,8 @@
  * Expense form category filter
  *
  * Limits the category dropdown to the categories that accept the selected
- * expense type: the exclude category (type "any") plus either the expense
- * or the income categories. Without JS every category stays visible.
+ * expense type: the exclude category (type "any") plus either the
+ * expense and investment categories or the income categories. Without JS every category stays visible.
  *
  * Usage:
  *   <input type="radio" name="type" value="0">  (0 = expense, 1 = income)
@@ -11,6 +11,7 @@
  *     <option value="">None</option>
  *     <option data-category-type="any">..</option>
  *     <optgroup data-category-type="charge">..</optgroup>
+ *     <optgroup data-category-type="investment">..</optgroup>
  *     <optgroup data-category-type="income">..</optgroup>
  *   </select>
  *
@@ -19,9 +20,9 @@
  * switching back restores them.
  */
 
-const EXPENSE_TYPE_TO_CATEGORY_TYPE = { '0': 'charge', '1': 'income' };
+const EXPENSE_TYPE_TO_CATEGORY_TYPES = { '0': ['charge', 'investment'], '1': ['income'] };
 
-// select element -> { charge: HTMLOptGroupElement, income: HTMLOptGroupElement }
+// select element -> { [category type]: HTMLOptGroupElement }
 const groupsBySelect = new WeakMap();
 
 function groupsFor(select) {
@@ -41,14 +42,14 @@ function filterSelect(select) {
   if (!form) return;
 
   const checked = form.querySelector('input[name="type"]:checked');
-  const wanted = checked ? EXPENSE_TYPE_TO_CATEGORY_TYPE[checked.value] : null;
+  const wanted = checked ? EXPENSE_TYPE_TO_CATEGORY_TYPES[checked.value] : null;
   if (!wanted) return;
 
   const groups = groupsFor(select);
   const selected = select.selectedOptions[0];
 
   Object.entries(groups).forEach(([type, group]) => {
-    if (type === wanted) {
+    if (wanted.includes(type)) {
       if (!group.isConnected) select.appendChild(group);
     } else if (group.isConnected) {
       group.remove();

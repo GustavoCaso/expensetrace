@@ -1,10 +1,11 @@
 /* ---------------------------------------------------------------------------
    Ledger primitives shared by every page: ink on paper. Sections are a display
    title over a 2px ink rule, rows are hairlines, numbers are right-aligned mono
-   and color is reserved for meaning (income, expense, budget state).
+   and color is reserved for meaning (income, expense, investment, budget
+   state).
    --------------------------------------------------------------------------- */
 
-/* Expense/income filter (segmented control, no JS). Also used as a form
+/* Category type filter (segmented control, no JS). Also used as a form
    control for choosing a type. */
 .type-filter {
   display: inline-flex;
@@ -183,6 +184,10 @@
   color: var(--color-success);
 }
 
+.ledger .num.investment {
+  color: var(--color-investment);
+}
+
 .ledger .is-muted {
   color: var(--color-gray-400);
 }
@@ -297,6 +302,7 @@
 }
 
 .ledger-total-note.income,
+.ledger-total-note.investment,
 .ledger-total-note.expense {
   font-weight: var(--font-weight-medium);
 }

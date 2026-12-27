@@ -18,7 +18,7 @@
         <div class="type-filter" role="radiogroup" aria-label="Show categories">
           <label>
             <input type="radio" name="category-filter" value="all" checked>
-            <span>All <span class="filter-count">{{add (len .ExpenseCategories) (len .IncomeCategories)}}</span></span>
+            <span>All <span class="filter-count">{{add (add (len .ExpenseCategories) (len .IncomeCategories)) (len .InvestmentCategories)}}</span></span>
           </label>
           <label>
             <input type="radio" name="category-filter" value="charge">
@@ -27,6 +27,10 @@
           <label>
             <input type="radio" name="category-filter" value="income">
             <span>Income <span class="filter-count">{{len .IncomeCategories}}</span></span>
+          </label>
+          <label>
+            <input type="radio" name="category-filter" value="investment">
+            <span>Investments <span class="filter-count">{{len .InvestmentCategories}}</span></span>
           </label>
         </div>
 
@@ -42,6 +46,7 @@
 
       {{template "categories/section" (dict "Title" "Expenses" "Type" "charge" "Categories" .ExpenseCategories)}}
       {{template "categories/section" (dict "Title" "Income" "Type" "income" "Categories" .IncomeCategories)}}
+      {{template "categories/section" (dict "Title" "Investments" "Type" "investment" "Categories" .InvestmentCategories)}}
 
       {{with .Excluded}}
         <p class="ledger-excluded">

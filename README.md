@@ -30,6 +30,7 @@ In an era where financial data privacy is increasingly important, ExpenseTrace o
 - 👥 Multi-user support with authentication
 - 📝 Import expenses via web interface (CSV, JSON) with automatic or interactive mapping
 - 🏷️ Automatic expense categorization using regex patterns
+- 💰 Investment categories, to see how much of your income you invest
 - 🤖 Read-only MCP endpoint so AI agents can query your expenses (opt-in, per-user tokens)
 
 ## Data Privacy

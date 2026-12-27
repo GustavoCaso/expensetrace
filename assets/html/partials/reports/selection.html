@@ -17,6 +17,14 @@
         <span class="ledger-total-value {{if gt .Savings 0}}income{{else}}expense{{end}}">{{formatMoney .Savings "." ","}}€</span>
         <span class="ledger-total-note {{if gt .Savings 0}}income{{else}}expense{{end}}">{{printf "%.1f%%" .SavingsPercentage}} of income</span>
       </div>
+      {{if .Invested}}
+        <div class="ledger-total">
+          <span class="ledger-total-label">Invested</span>
+          <span class="ledger-total-value investment">{{formatMoney (abs .Invested) "." ","}}€</span>
+          <span class="ledger-total-note">{{formatMoney (abs (.PerMonth .Invested)) "." ","}}€ a month</span>
+          <span class="ledger-total-note investment">{{printf "%.1f%%" .InvestedPercentage}} of income</span>
+        </div>
+      {{end}}
     </section>
 
     <section class="month-breakdown">
@@ -24,13 +32,14 @@
         Months
         <span class="ledger-meta">{{.MonthCount}} {{if eq .MonthCount 1}}month{{else}}months{{end}}</span>
       </h3>
-      <div class="month-table" role="table">
+      <div class="month-table{{if .Invested}} has-invested{{end}}" role="table">
         <div class="month-table-row month-table-head" role="row">
           <span role="columnheader">Month</span>
-          <span role="columnheader">Income</span>
-          <span role="columnheader">Spending</span>
+          <span class="month-detail" role="columnheader">Income</span>
+          <span class="month-detail" role="columnheader">Spending</span>
           <span role="columnheader">Savings</span>
-          <span role="columnheader">Rate</span>
+          <span class="month-detail" role="columnheader">Rate</span>
+          {{if .Invested}}<span class="month-detail" role="columnheader">Invested</span>{{end}}
         </div>
         {{range $m := .Months}}
           <a class="month-table-row{{if not $m.HasData}} month-empty{{end}}"
@@ -45,10 +54,11 @@
               {{if $.IsWorst $m}}<span class="month-tag month-tag-worst">Worst</span>{{end}}
             </span>
             {{if $m.HasData}}
-              <span class="income" role="cell">{{formatMoney $m.Income "." ","}}€</span>
-              <span class="expense" role="cell">{{formatMoney (abs $m.Spending) "." ","}}€</span>
+              <span class="income month-detail" role="cell">{{formatMoney $m.Income "." ","}}€</span>
+              <span class="expense month-detail" role="cell">{{formatMoney (abs $m.Spending) "." ","}}€</span>
               <span class="{{if ge $m.Savings 0}}income{{else}}expense{{end}}" role="cell">{{formatMoney $m.Savings "." ","}}€</span>
-              <span class="month-rate" role="cell">{{printf "%.1f%%" $m.SavingsPercentage}}</span>
+              <span class="month-rate month-detail" role="cell">{{printf "%.1f%%" $m.SavingsPercentage}}</span>
+              {{if $.Invested}}<span class="investment month-detail" role="cell">{{formatMoney (abs $m.Invested) "." ","}}€</span>{{end}}
             {{else}}
               <span class="month-nodata" role="cell">No transactions</span>
             {{end}}

@@ -2,28 +2,33 @@
      Expects data with CategorySections, OpenCategory, CategoryRedirect,
      MonthCount and PerMonth (ReportCardData or SelectionCardData). */}}
 {{define "reports/categories"}}
-  {{if or .ExpenseCategories .IncomeCategories}}
+  {{if or .ExpenseCategories .IncomeCategories .InvestmentCategories}}
     <div class="report-details">
-      <h2 class="ledger-title">Categories</h2>
+      <div class="report-details-header">
+        <h2 class="ledger-title">Categories</h2>
+        {{/* One control for every section: expense and investment shares are of
+             their section's total or of income (income shares are the same
+             either way). The choice lives on <html data-share-basis>; see
+             share-toggle.js. */}}
+        {{if and (gt .Income 0) (or .ExpenseCategories .InvestmentCategories)}}
+          <div class="share-toggle-group">
+            <span id="share-toggle-label">Show % of</span>
+            <div class="share-toggle" role="group" aria-labelledby="share-toggle-label">
+              <button type="button" class="share-toggle-btn" data-share-basis="total" aria-pressed="true">section total</button>
+              <button type="button" class="share-toggle-btn" data-share-basis="income" aria-pressed="false">income</button>
+            </div>
+          </div>
+        {{end}}
+      </div>
       <div class="category-breakdown-grid">
         {{range $section := .CategorySections}}
-          {{/* Expense shares can be shown against spending or income; the
-               choice lives on <html data-share-basis> (see share-toggle.js). */}}
-          {{$dual := and (eq $section.Kind "expense") (gt $.Income 0)}}
+          {{$dual := and (ne $section.Kind "income") (gt $.Income 0)}}
+          {{$ownTotal := "spending"}}{{if eq $section.Kind "investment"}}{{$ownTotal = "investments"}}{{end}}
           <section class="category-breakdown">
             <h3 class="ledger-subtitle category-breakdown-header">
               {{$section.Title}}
               <span class="category-breakdown-total {{$section.Kind}}">{{formatMoney (abs $section.Total) "." ","}}€</span>
             </h3>
-            {{if $dual}}
-              <div class="share-toggle-row">
-                <span class="share-toggle-label">Share of</span>
-                <div class="share-toggle" role="group" aria-label="Show category share of">
-                  <button type="button" class="share-toggle-btn" data-share-basis="spending" aria-pressed="true">spending</button>
-                  <button type="button" class="share-toggle-btn" data-share-basis="income" aria-pressed="false">income</button>
-                </div>
-              </div>
-            {{end}}
             <ol class="category-list">
               {{range $category := $section.Categories}}
                 <li>
@@ -38,11 +43,11 @@
                       <span class="category-row-amount {{$section.Kind}}">{{formatMoney (abs $category.Amount) "." ","}}€</span>
                       {{if $dual}}
                         <span class="category-row-share">
-                          <span class="share-of-spending" title="Share of total spending">{{printf "%.1f" $category.PercentageOfTotal}}%</span>
+                          <span class="share-of-total" title="Share of total {{$ownTotal}}">{{printf "%.1f" $category.PercentageOfTotal}}%</span>
                           <span class="share-of-income" title="Share of total income">{{printf "%.1f" $category.PercentageOfIncome}}%</span>
                         </span>
                         <span class="category-row-bar">
-                          <span class="category-row-bar-fill {{$section.Kind}}-fill share-of-spending" style="width: {{printf "%.1f" $category.PercentageOfTotal}}%"></span>
+                          <span class="category-row-bar-fill {{$section.Kind}}-fill share-of-total" style="width: {{printf "%.1f" $category.PercentageOfTotal}}%"></span>
                           <span class="category-row-bar-fill {{$section.Kind}}-fill share-of-income" style="width: {{printf "%.1f" $category.IncomeBarWidth}}%"></span>
                         </span>
                       {{else}}
@@ -91,7 +96,7 @@
                               <div class="table-cell">{{.Date.Format "Jan 2, 2006"}}</div>
                               <div class="table-cell">{{.Description}}</div>
                               <div class="table-cell source-column">{{.Source}}</div>
-                              <div class="table-cell {{if lt .Amount 0}}expense{{else}}income{{end}}">{{formatMoney (abs .Amount) "." ","}}€</div>
+                              <div class="table-cell {{$section.Kind}}">{{formatMoney (abs .Amount) "." ","}}€</div>
                             </a>
                           {{end}}
                         </div>
