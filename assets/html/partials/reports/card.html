@@ -20,6 +20,7 @@
           <span class="ledger-total-label">Invested</span>
           <span class="ledger-total-value investment">{{formatMoney (abs .Invested) "." ","}}€</span>
           <span class="ledger-total-note investment">{{printf "%.1f%%" .InvestedPercentage}} of income</span>
+          <span class="ledger-total-note">included in savings</span>
         </div>
       {{end}}
     </section>

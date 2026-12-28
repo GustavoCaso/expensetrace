@@ -506,7 +506,7 @@ func TestHomeHandlerInvestments(t *testing.T) {
 			handler.ServeHTTP(w, req)
 
 			body := w.Body.String()
-			for _, want := range []string{"Invested", "25.0% of income", "100.0% of income", ">250,00€<", "Index funds", "Share of total investments"} {
+			for _, want := range []string{"Invested", "25.0% of income", "included in savings", "100.0% of income", ">250,00€<", "Index funds", "Share of total investments"} {
 				if !strings.Contains(body, want) {
 					t.Errorf("response missing %q", want)
 				}

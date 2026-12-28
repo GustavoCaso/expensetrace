@@ -318,8 +318,9 @@ func (c *Service) Create(
 // internally, so callers do not need to pre-fetch the category or duplicate
 // the diff logic. If nothing changed, no storage write is performed and
 // changed=false is returned. If the pattern or type changes, it re-sweeps the
-// user's uncategorized and current-category expenses, recategorizing them
-// based on the new pattern set. It returns the updated category, whether
+// user's uncategorized expenses, categorizing them based on the new pattern
+// set; the category's own expenses are only re-matched if the pattern changed,
+// so changing just the type keeps them. It returns the updated category, whether
 // anything changed, and whether matching specifically changed (so the caller
 // can decide whether to refresh its own matcher).
 func (c *Service) Update(
@@ -403,13 +404,14 @@ func (c *Service) Update(
 		return updatedCategory, true, false, nil
 	}
 
-	return updatedCategory, true, true, c.recategorize(ctx, userID, categoryID)
+	return updatedCategory, true, true, c.recategorize(ctx, userID, categoryID, patternChanged)
 }
 
-// recategorize re-matches the user's uncategorized expenses and those in
-// categoryID against the current category set, after categoryID's matching
-// rules changed.
-func (c *Service) recategorize(ctx context.Context, userID, categoryID int64) error {
+// recategorize re-matches the user's uncategorized expenses against the current
+// category set, after categoryID's matching rules changed. With rematchHeld it
+// also re-matches the expenses categoryID holds, which can move them out,
+// including ones assigned by hand.
+func (c *Service) recategorize(ctx context.Context, userID, categoryID int64, rematchHeld bool) error {
 	categories, err := c.storage.GetCategories(ctx, userID)
 	if err != nil {
 		c.logger.Error(fmt.Sprintf("error GetCategories %s", err.Error()))
@@ -424,10 +426,13 @@ func (c *Service) recategorize(ctx context.Context, userID, categoryID int64) er
 		return err
 	}
 
-	currentCategoryExpenses, err := c.storage.GetExpensesByCategory(ctx, userID, categoryID)
-	if err != nil {
-		c.logger.Error(fmt.Sprintf("error GetExpensesByCategory %s", err.Error()))
-		return err
+	var currentCategoryExpenses []domain.Expense
+	if rematchHeld {
+		currentCategoryExpenses, err = c.storage.GetExpensesByCategory(ctx, userID, categoryID)
+		if err != nil {
+			c.logger.Error(fmt.Sprintf("error GetExpensesByCategory %s", err.Error()))
+			return err
+		}
 	}
 
 	// Combine both sets of expenses to process

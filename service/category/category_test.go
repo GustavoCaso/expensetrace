@@ -655,8 +655,17 @@ func TestServiceUpdate_ChargeToInvestmentKeepsExpenses(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create Category: %v", err)
 	}
+	// Another category whose pattern matches a hand-assigned expense.
+	if _, err = s.CreateCategory(ctx, user.ID(), "Bank fees", "savings plan", 0, domain.ChargeCategory); err != nil {
+		t.Fatalf("Failed to create Category: %v", err)
+	}
 	if _, err = s.InsertExpenses(ctx, user.ID(), []domain.Expense{
 		domain.NewExpense(0, "bank", "broker transfer", "EUR", -1000, time.Now(), domain.ChargeType, &id),
+		// Assigned by hand: neither matches the category's own pattern.
+		domain.NewExpense(0, "bank", "pension", "EUR", -2000, time.Now(), domain.ChargeType, &id),
+		domain.NewExpense(0, "bank", "savings plan", "EUR", -3000, time.Now(), domain.ChargeType, &id),
+		// Uncategorized, but matches: still swept in.
+		domain.NewExpense(0, "bank", "broker top-up", "EUR", -4000, time.Now(), domain.ChargeType, nil),
 	}); err != nil {
 		t.Fatalf("Failed to insert test expenses: %v", err)
 	}
@@ -673,7 +682,7 @@ func TestServiceUpdate_ChargeToInvestmentKeepsExpenses(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to get expenses: %v", err)
 	}
-	if len(held) != 1 {
-		t.Errorf("category holds %d expenses, want 1", len(held))
+	if len(held) != 4 {
+		t.Errorf("category holds %d expenses, want all 4", len(held))
 	}
 }

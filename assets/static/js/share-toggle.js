@@ -2,8 +2,8 @@
  * Category share toggle (reports page)
  *
  * Switches expense and investment category percentages between a share of their
- * section's total and a share of income. The choice is stored on <html data-share-basis>, which
- * HTMX never swaps, so it survives loading another month's card. CSS uses
+ * section's total and a share of income. The choice is stored on
+ * <html data-share-basis>, which HTMX never swaps, so it survives loading another month's card. CSS uses
  * that attribute to show the matching values; this module only records the
  * choice and keeps the buttons' aria-pressed in sync.
  *

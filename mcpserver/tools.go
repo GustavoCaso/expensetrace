@@ -92,7 +92,7 @@ type listExpensesInput struct {
 	AmountMax   *float64 `json:"amount_max,omitempty"  jsonschema:"maximum signed amount in major units; charges are negative"`
 	DateFrom    string   `json:"date_from,omitempty"   jsonschema:"earliest date, inclusive, YYYY-MM-DD"`
 	DateTo      string   `json:"date_to,omitempty"     jsonschema:"latest date, inclusive, YYYY-MM-DD"`
-	Type        string   `json:"type,omitempty"        jsonschema:"only return charge or income transactions"`
+	Type        string   `json:"type,omitempty"        jsonschema:"only return charge or income transactions; charge includes investments"`
 	Category    string   `json:"category,omitempty"    jsonschema:"exact category name; omit to return expenses from all categories"`
 	Sort        string   `json:"sort,omitempty"        jsonschema:"one of date:desc (default), date:asc, amount:asc, amount:desc"`
 	Limit       int      `json:"limit,omitempty"       jsonschema:"maximum rows to return, default 50, max 500"`
@@ -413,7 +413,7 @@ type rangeInput struct {
 
 type monthHighlightOutput struct {
 	Month             string  `json:"month"              jsonschema:"YYYY-MM"`
-	Savings           float64 `json:"savings"`
+	Savings           float64 `json:"savings"            jsonschema:"income minus spending; includes invested money"`
 	SavingsPercentage float64 `json:"savings_percentage"`
 }
 
@@ -563,7 +563,7 @@ type trendPointOutput struct {
 	Spending           float64 `json:"spending"            jsonschema:"total charges as a positive amount, excluding investments"`
 	Invested           float64 `json:"invested"            jsonschema:"total charges in investment categories as a positive amount"`
 	InvestedPercentage float64 `json:"invested_percentage" jsonschema:"share of total income"`
-	Savings            float64 `json:"savings"`
+	Savings            float64 `json:"savings"             jsonschema:"income minus spending; includes invested money"`
 	SavingsPercentage  float64 `json:"savings_percentage"`
 }
 

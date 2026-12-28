@@ -272,3 +272,28 @@ func TestRange_UserWithoutExpenses(t *testing.T) {
 		t.Errorf("len(Months) = %d, want %d", len(sel.Months), int(now.Month()))
 	}
 }
+
+func TestRange_MonthWithOnlyInvestmentsHasData(t *testing.T) {
+	logger := testutil.TestLogger(t)
+	s, user := testutil.SetupTestStorage(t, logger)
+	ctx := context.Background()
+
+	id, err := s.CreateCategory(ctx, user.ID(), "Funds", "broker", 0, domain.InvestmentCategory)
+	if err != nil {
+		t.Fatalf("Error creating category: %s", err.Error())
+	}
+	date := time.Date(2024, time.March, 10, 12, 0, 0, 0, time.Local)
+	if _, err = s.InsertExpenses(ctx, user.ID(), []domain.Expense{
+		domain.NewExpense(0, "bank", "broker", "EUR", -5000, date, domain.ChargeType, &id),
+	}); err != nil {
+		t.Fatalf("Failed to insert expenses: %v", err)
+	}
+
+	sel, err := New(s, logger).Range(ctx, user.ID(), date, date)
+	if err != nil {
+		t.Fatalf("Range returned error: %v", err)
+	}
+	if len(sel.Months) != 1 || !sel.Months[0].HasData || sel.Months[0].Invested != -5000 {
+		t.Errorf("months = %+v, want one month with data and -5000 invested", sel.Months)
+	}
+}

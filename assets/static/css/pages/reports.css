@@ -559,6 +559,25 @@ a.month-table-row:focus-visible {
   color: var(--color-danger);
 }
 
+/* Six columns of money don't fit small tablets: drop the savings rate, use
+   smaller figures and let the best/worst tags wrap under the month. */
+@media (min-width: 641px) and (max-width: 800px) {
+  .has-invested .month-table-row {
+    grid-template-columns: minmax(7.5rem, 1fr) repeat(4, minmax(0, 1fr));
+    column-gap: var(--spacing-2);
+    font-size: var(--font-size-xs);
+  }
+
+  .has-invested .month-name {
+    flex-wrap: wrap;
+    row-gap: var(--spacing-0-5);
+  }
+
+  .has-invested .month-rate {
+    display: none;
+  }
+}
+
 @media (max-width: 640px) {
 
   .period-bar,

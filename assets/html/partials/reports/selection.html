@@ -23,6 +23,7 @@
           <span class="ledger-total-value investment">{{formatMoney (abs .Invested) "." ","}}€</span>
           <span class="ledger-total-note">{{formatMoney (abs (.PerMonth .Invested)) "." ","}}€ a month</span>
           <span class="ledger-total-note investment">{{printf "%.1f%%" .InvestedPercentage}} of income</span>
+          <span class="ledger-total-note">included in savings</span>
         </div>
       {{end}}
     </section>
@@ -38,7 +39,7 @@
           <span class="month-detail" role="columnheader">Income</span>
           <span class="month-detail" role="columnheader">Spending</span>
           <span role="columnheader">Savings</span>
-          <span class="month-detail" role="columnheader">Rate</span>
+          <span class="month-rate month-detail" role="columnheader">Rate</span>
           {{if .Invested}}<span class="month-detail" role="columnheader">Invested</span>{{end}}
         </div>
         {{range $m := .Months}}

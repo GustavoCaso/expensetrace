@@ -459,3 +459,54 @@ func TestRangeReportInvalidArguments(t *testing.T) {
 		})
 	}
 }
+
+func TestReportsInvestments(t *testing.T) {
+	f := setup(t)
+	today := f.seed(t, f.user)
+	session := f.connect(t, f.token(t, f.user))
+	args := map[string]any{"month": int(today.Month()), "year": today.Year()}
+
+	// Without investments the list is empty, not null.
+	empty := call[monthlyReportOutput](t, session, "get_monthly_report", args)
+	if empty.InvestmentCategories == nil || len(empty.InvestmentCategories) != 0 || empty.Invested != 0 {
+		t.Errorf(
+			"want no investments as an empty list, got %+v (invested %v)",
+			empty.InvestmentCategories,
+			empty.Invested,
+		)
+	}
+
+	fundsID, err := f.storage.CreateCategory(
+		t.Context(), f.user.ID(), "Index funds", "broker", 0, domain.InvestmentCategory,
+	)
+	if err != nil {
+		t.Fatalf("create category: %v", err)
+	}
+	if _, err = f.storage.InsertExpenses(t.Context(), f.user.ID(), []domain.Expense{
+		domain.NewExpense(0, "bank", "Broker", "EUR", -60000, today, domain.ChargeType, &fundsID),
+	}); err != nil {
+		t.Fatalf("insert expenses: %v", err)
+	}
+
+	// Spending stays at the seeded 89; savings include the invested 600.
+	month := call[monthlyReportOutput](t, session, "get_monthly_report", args)
+	if month.Invested != 600 || month.InvestedPercentage != 20 || month.Spending != 89 || month.Savings != 2911 {
+		t.Errorf("unexpected monthly totals: %+v", month)
+	}
+	if len(month.InvestmentCategories) != 1 || month.InvestmentCategories[0].Name != "Index funds" ||
+		month.InvestmentCategories[0].Amount != 600 || month.InvestmentCategories[0].PercentageOfIncome != 20 {
+		t.Errorf("unexpected investment categories: %+v", month.InvestmentCategories)
+	}
+
+	key := today.Format("2006-01")
+	period := call[rangeReportOutput](t, session, "get_range_report", map[string]any{"from": key, "to": key})
+	if period.Invested != 600 || period.InvestedPercentage != 20 || period.AverageMonthlyInvested != 600 ||
+		len(period.InvestmentCategories) != 1 || period.InvestmentCategories[0].PerMonth != 600 {
+		t.Errorf("unexpected range investments: %+v", period)
+	}
+
+	trend := call[spendingTrendOutput](t, session, "get_spending_trend", map[string]any{"months": 1})
+	if len(trend.Months) != 1 || trend.Months[0].Invested != 600 || trend.Months[0].InvestedPercentage != 20 {
+		t.Errorf("unexpected trend investments: %+v", trend.Months)
+	}
+}

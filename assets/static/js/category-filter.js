@@ -3,7 +3,8 @@
  *
  * Limits the category dropdown to the categories that accept the selected
  * expense type: the exclude category (type "any") plus either the
- * expense and investment categories or the income categories. Without JS every category stays visible.
+ * expense and investment categories or the income categories. Without JS
+ * every category stays visible.
  *
  * Usage:
  *   <input type="radio" name="type" value="0">  (0 = expense, 1 = income)

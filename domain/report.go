@@ -36,8 +36,8 @@ type CategoryReport struct {
 	Expenses          []Expense `json:"expenses"`
 	PercentageOfTotal float64   `json:"percentage_of_total"`
 	// PercentageOfIncome is an expense or investment category's amount as a
-	// share of the period's total income. Zero for income categories or when there was no
-	// income. It can exceed 100 when a category outspends all income.
+	// share of the period's total income. Zero for income categories or when
+	// there was no income. It can exceed 100 when a category outspends all income.
 	PercentageOfIncome float64    `json:"percentage_of_income"`
 	LastTransaction    time.Time  `json:"last_transaction"`
 	AvgAmount          int64      `json:"average_amount"`

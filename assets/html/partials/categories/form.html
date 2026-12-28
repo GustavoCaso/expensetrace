@@ -113,12 +113,12 @@
               <span>Income</span>
             </label>
             <label>
-              <input type="radio" name="type" value="investment" {{if eq .Category.Type.String "investment"}}checked{{end}}>
+              <input type="radio" name="type" value="investment" aria-describedby="investment-hint" {{if eq .Category.Type.String "investment"}}checked{{end}}>
               <span>Investment</span>
             </label>
           </div>
-          <div class="input-help investment-hint">
-            <span>Money you put aside, such as funds, stocks or a pension. Reports total it apart from spending.</span>
+          <div id="investment-hint" class="input-help investment-hint">
+            <span>Money you put aside, such as funds, stocks or a pension. Reports count it as savings, not spending.</span>
           </div>
         </div>
       {{end}}
