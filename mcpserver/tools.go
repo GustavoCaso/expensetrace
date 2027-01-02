@@ -46,14 +46,14 @@ func (s *server) registerTools(mcpServer *mcp.Server) {
 	addTool(s, mcpServer, &mcp.Tool{
 		Name:  "get_monthly_report",
 		Title: "Get monthly report",
-		Description: "Income, spending and savings for one month, broken down by category with budget status. " +
+		Description: "Income, spending, investments and savings for one month, broken down by category with budget status. " +
 			"Defaults to the current month.",
 	}, s.monthlyReport)
 
 	addTool(s, mcpServer, &mcp.Tool{
 		Name:  "get_range_report",
 		Title: "Get range report",
-		Description: "Income, spending and savings over a range of months (from/to as YYYY-MM, default the " +
+		Description: "Income, spending, investments and savings over a range of months (from/to as YYYY-MM, default the " +
 			"current year to date), with monthly averages, best and worst month, and a category breakdown " +
 			"with per-month amounts. Budgets are scaled by the months counted. The range is clamped to start " +
 			"no earlier than the user's first transaction and end no later than the current month; from/to " +
@@ -71,7 +71,7 @@ func (s *server) registerTools(mcpServer *mcp.Server) {
 	addTool(s, mcpServer, &mcp.Tool{
 		Name:  "get_spending_trend",
 		Title: "Get spending trend",
-		Description: "Monthly income, spending and savings for the last N months (default 12, max 36), " +
+		Description: "Monthly income, spending, investments and savings for the last N months (default 12, max 36), " +
 			"oldest first, ending with the current month.",
 	}, s.spendingTrend)
 
@@ -92,7 +92,7 @@ type listExpensesInput struct {
 	AmountMax   *float64 `json:"amount_max,omitempty"  jsonschema:"maximum signed amount in major units; charges are negative"`
 	DateFrom    string   `json:"date_from,omitempty"   jsonschema:"earliest date, inclusive, YYYY-MM-DD"`
 	DateTo      string   `json:"date_to,omitempty"     jsonschema:"latest date, inclusive, YYYY-MM-DD"`
-	Type        string   `json:"type,omitempty"        jsonschema:"only return charge or income transactions"`
+	Type        string   `json:"type,omitempty"        jsonschema:"only return charge or income transactions; charge includes investments"`
 	Category    string   `json:"category,omitempty"    jsonschema:"exact category name; omit to return expenses from all categories"`
 	Sort        string   `json:"sort,omitempty"        jsonschema:"one of date:desc (default), date:asc, amount:asc, amount:desc"`
 	Limit       int      `json:"limit,omitempty"       jsonschema:"maximum rows to return, default 50, max 500"`
@@ -267,7 +267,7 @@ type categoryOutput struct {
 	ID            int64   `json:"id"`
 	Name          string  `json:"name"`
 	Pattern       string  `json:"pattern"        jsonschema:"regex matched against expense descriptions"`
-	Type          string  `json:"type"           jsonschema:"charge or income; any for the excluded category"`
+	Type          string  `json:"type"           jsonschema:"charge, income or investment; any for the excluded category"`
 	MonthlyBudget float64 `json:"monthly_budget" jsonschema:"monthly budget in major units, 0 means no budget"`
 	Excluded      bool    `json:"excluded"       jsonschema:"true for the category whose expenses are left out of reports"`
 }
@@ -319,8 +319,8 @@ type budgetOutput struct {
 type categorySummaryOutput struct {
 	Name               string        `json:"name"`
 	Amount             float64       `json:"amount"                         jsonschema:"total for the period as a positive amount"`
-	PercentageOfTotal  float64       `json:"percentage_of_total"            jsonschema:"share of total spending (expense categories) or total income (income categories)"`
-	PercentageOfIncome float64       `json:"percentage_of_income,omitempty" jsonschema:"expense categories only: share of total income; can exceed 100; omitted when there was no income"`
+	PercentageOfTotal  float64       `json:"percentage_of_total"            jsonschema:"share of total spending (expense categories), total income (income categories) or total invested (investment categories)"`
+	PercentageOfIncome float64       `json:"percentage_of_income,omitempty" jsonschema:"expense and investment categories only: share of total income; can exceed 100; omitted when there was no income"`
 	Transactions       int           `json:"transactions"`
 	AverageAmount      float64       `json:"average_amount"`
 	LastTransaction    string        `json:"last_transaction"`
@@ -331,13 +331,16 @@ type monthlyReportOutput struct {
 	Month                 string                  `json:"month"                    jsonschema:"YYYY-MM"`
 	Title                 string                  `json:"title"`
 	Income                float64                 `json:"income"`
-	Spending              float64                 `json:"spending"                 jsonschema:"total charges as a positive amount"`
-	Savings               float64                 `json:"savings"                  jsonschema:"income minus spending"`
+	Spending              float64                 `json:"spending"                 jsonschema:"total charges as a positive amount, excluding investments"`
+	Invested              float64                 `json:"invested"                 jsonschema:"total charges in investment categories as a positive amount"`
+	InvestedPercentage    float64                 `json:"invested_percentage"      jsonschema:"share of total income"`
+	Savings               float64                 `json:"savings"                  jsonschema:"income minus spending; includes invested money"`
 	SavingsPercentage     float64                 `json:"savings_percentage"`
 	AverageSpendingPerDay float64                 `json:"average_spending_per_day"`
 	EarningsPerDay        float64                 `json:"earnings_per_day"`
 	ExpenseCategories     []categorySummaryOutput `json:"expense_categories"`
 	IncomeCategories      []categorySummaryOutput `json:"income_categories"`
+	InvestmentCategories  []categorySummaryOutput `json:"investment_categories"`
 }
 
 func (s *server) monthlyReport(ctx context.Context, userID int64, in monthInput) (monthlyReportOutput, error) {
@@ -356,12 +359,15 @@ func (s *server) monthlyReport(ctx context.Context, userID int64, in monthInput)
 		Title:                 rep.Title,
 		Income:                toUnits(rep.Income),
 		Spending:              toUnits(abs(rep.Spending)),
+		Invested:              toUnits(abs(rep.Invested)),
+		InvestedPercentage:    round2(float64(rep.InvestedPercentage)),
 		Savings:               toUnits(rep.Savings),
 		SavingsPercentage:     round2(float64(rep.SavingsPercentage)),
 		AverageSpendingPerDay: toUnits(rep.AverageSpendingPerDay),
 		EarningsPerDay:        toUnits(rep.EarningsPerDay),
 		ExpenseCategories:     toCategorySummaries(rep.ExpenseCategories),
 		IncomeCategories:      toCategorySummaries(rep.IncomeCategories),
+		InvestmentCategories:  toCategorySummaries(rep.InvestmentCategories),
 	}, nil
 }
 
@@ -407,7 +413,7 @@ type rangeInput struct {
 
 type monthHighlightOutput struct {
 	Month             string  `json:"month"              jsonschema:"YYYY-MM"`
-	Savings           float64 `json:"savings"`
+	Savings           float64 `json:"savings"            jsonschema:"income minus spending; includes invested money"`
 	SavingsPercentage float64 `json:"savings_percentage"`
 }
 
@@ -422,15 +428,19 @@ type rangeReportOutput struct {
 	Title                  string                `json:"title"`
 	MonthsCounted          int                   `json:"months_counted"`
 	Income                 float64               `json:"income"`
-	Spending               float64               `json:"spending"                 jsonschema:"total charges as a positive amount"`
-	Savings                float64               `json:"savings"                  jsonschema:"income minus spending"`
+	Spending               float64               `json:"spending"                 jsonschema:"total charges as a positive amount, excluding investments"`
+	Invested               float64               `json:"invested"                 jsonschema:"total charges in investment categories as a positive amount"`
+	InvestedPercentage     float64               `json:"invested_percentage"      jsonschema:"share of total income"`
+	Savings                float64               `json:"savings"                  jsonschema:"income minus spending; includes invested money"`
 	SavingsPercentage      float64               `json:"savings_percentage"`
 	AverageMonthlyIncome   float64               `json:"average_monthly_income"`
 	AverageMonthlySpending float64               `json:"average_monthly_spending" jsonschema:"positive amount"`
+	AverageMonthlyInvested float64               `json:"average_monthly_invested" jsonschema:"positive amount"`
 	BestMonth              *monthHighlightOutput `json:"best_month,omitempty"     jsonschema:"month with the highest savings; omitted when fewer than two months have data"`
 	WorstMonth             *monthHighlightOutput `json:"worst_month,omitempty"    jsonschema:"month with the lowest savings; omitted when fewer than two months have data"`
 	ExpenseCategories      []rangeCategoryOutput `json:"expense_categories"`
 	IncomeCategories       []rangeCategoryOutput `json:"income_categories"`
+	InvestmentCategories   []rangeCategoryOutput `json:"investment_categories"`
 }
 
 func (s *server) rangeReport(ctx context.Context, userID int64, in rangeInput) (rangeReportOutput, error) {
@@ -460,14 +470,18 @@ func (s *server) rangeReport(ctx context.Context, userID int64, in rangeInput) (
 		MonthsCounted:          sel.MonthCount,
 		Income:                 toUnits(sel.Income),
 		Spending:               toUnits(abs(sel.Spending)),
+		Invested:               toUnits(abs(sel.Invested)),
+		InvestedPercentage:     round2(float64(sel.InvestedPercentage)),
 		Savings:                toUnits(sel.Savings),
 		SavingsPercentage:      round2(float64(sel.SavingsPercentage)),
 		AverageMonthlyIncome:   toUnits(sel.PerMonth(sel.Income)),
 		AverageMonthlySpending: toUnits(abs(sel.PerMonth(sel.Spending))),
+		AverageMonthlyInvested: toUnits(abs(sel.PerMonth(sel.Invested))),
 		BestMonth:              toMonthHighlight(sel.Best),
 		WorstMonth:             toMonthHighlight(sel.Worst),
 		ExpenseCategories:      toRangeCategories(sel.Report, sel.ExpenseCategories),
 		IncomeCategories:       toRangeCategories(sel.Report, sel.IncomeCategories),
+		InvestmentCategories:   toRangeCategories(sel.Report, sel.InvestmentCategories),
 	}
 	if n := len(sel.Months); n > 0 {
 		out.From = monthKey(sel.Months[0].Year, sel.Months[0].Month)
@@ -544,11 +558,13 @@ type spendingTrendInput struct {
 }
 
 type trendPointOutput struct {
-	Month             string  `json:"month"              jsonschema:"YYYY-MM"`
-	Income            float64 `json:"income"`
-	Spending          float64 `json:"spending"           jsonschema:"total charges as a positive amount"`
-	Savings           float64 `json:"savings"`
-	SavingsPercentage float64 `json:"savings_percentage"`
+	Month              string  `json:"month"               jsonschema:"YYYY-MM"`
+	Income             float64 `json:"income"`
+	Spending           float64 `json:"spending"            jsonschema:"total charges as a positive amount, excluding investments"`
+	Invested           float64 `json:"invested"            jsonschema:"total charges in investment categories as a positive amount"`
+	InvestedPercentage float64 `json:"invested_percentage" jsonschema:"share of total income"`
+	Savings            float64 `json:"savings"             jsonschema:"income minus spending; includes invested money"`
+	SavingsPercentage  float64 `json:"savings_percentage"`
 }
 
 type spendingTrendOutput struct {
@@ -574,11 +590,13 @@ func (s *server) spendingTrend(ctx context.Context, userID int64, in spendingTre
 		}
 
 		out.Months = append(out.Months, trendPointOutput{
-			Month:             monthKey(m.Year(), int(m.Month())),
-			Income:            toUnits(rep.Income),
-			Spending:          toUnits(abs(rep.Spending)),
-			Savings:           toUnits(rep.Savings),
-			SavingsPercentage: round2(float64(rep.SavingsPercentage)),
+			Month:              monthKey(m.Year(), int(m.Month())),
+			Income:             toUnits(rep.Income),
+			Spending:           toUnits(abs(rep.Spending)),
+			Invested:           toUnits(abs(rep.Invested)),
+			InvestedPercentage: round2(float64(rep.InvestedPercentage)),
+			Savings:            toUnits(rep.Savings),
+			SavingsPercentage:  round2(float64(rep.SavingsPercentage)),
 		})
 	}
 

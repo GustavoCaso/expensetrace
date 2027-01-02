@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"fmt"
-	"math"
 	"slices"
 	"strconv"
 	"time"
@@ -31,42 +30,43 @@ func generate(
 
 	months := monthsInRange(startDate, endDate)
 
-	expenseCategories, incomeCategories, totalIncome, totalSpending, err := splitByExpenseType(
-		ctx,
-		userID,
-		storage,
-		expenses,
-		months,
-	)
-
+	split, err := splitByExpenseType(ctx, userID, storage, expenses, months)
 	if err != nil {
 		return report, err
 	}
 
-	report.Income = totalIncome
-	report.Spending = totalSpending
+	report.Income = split.income
+	report.Spending = split.spending
+	report.Invested = split.invested
 	report.StartDate = startDate
 	report.EndDate = endDate
-	savings := totalIncome - (totalSpending)*-1
-	report.Savings = savings
-	savingsPercentage := (float32(savings) / float32(totalIncome)) * percentageOfTotal
-	if math.IsNaN(float64(savingsPercentage)) || math.IsInf(float64(savingsPercentage), 0) {
-		report.SavingsPercentage = 0
-	} else {
-		report.SavingsPercentage = savingsPercentage
-	}
+	// Invested money is kept, not spent, so it counts as savings. Spending is
+	// negative.
+	report.Savings = split.income + split.spending
+	report.SavingsPercentage = percentageOf(report.Savings, split.income)
+	report.InvestedPercentage = percentageOf(absAmount(split.invested), split.income)
 	// The range is inclusive of both days: January 1–31 is 31 days, not the
 	// 30-day difference calendarDays reports.
 	daysInRange := int64(calendarDays(startDate, endDate) + 1)
-	report.AverageSpendingPerDay = (totalSpending) * -1 / daysInRange
-	report.EarningsPerDay = totalIncome / daysInRange
+	report.AverageSpendingPerDay = split.spending * -1 / daysInRange
+	report.EarningsPerDay = split.income / daysInRange
 
-	report.ExpenseCategories = expenseCategories
-	report.IncomeCategories = incomeCategories
+	report.ExpenseCategories = split.expenseCategories
+	report.IncomeCategories = split.incomeCategories
+	report.InvestmentCategories = split.investmentCategories
 	report.MonthCount = months
 	report.Title = reportTitle(startDate, endDate)
 
 	return report, nil
+}
+
+// percentageOf returns amount as a percentage of income, or zero when there
+// was no income.
+func percentageOf(amount, income int64) float32 {
+	if income == 0 {
+		return 0
+	}
+	return (float32(amount) / float32(income)) * percentageOfTotal
 }
 
 // monthsInRange counts the calendar months touched by [start, end], inclusive.
@@ -96,26 +96,41 @@ func reportTitle(start, end time.Time) string {
 	}
 }
 
+// expenseSplit is a set of expenses totalled and grouped by category. Spending
+// and invested are negative, like the charges they sum.
+type expenseSplit struct {
+	income   int64
+	spending int64
+	invested int64
+
+	expenseCategories    []domain.CategoryReport
+	incomeCategories     []domain.CategoryReport
+	investmentCategories []domain.CategoryReport
+}
+
 func splitByExpenseType(
 	ctx context.Context,
 	userID int64,
 	storage storage.Storage,
 	expenses []domain.Expense,
 	months int,
-) ([]domain.CategoryReport, []domain.CategoryReport, int64, int64, error) {
-	var incomeTotal int64
-	var spendingTotal int64
+) (expenseSplit, error) {
+	split := expenseSplit{
+		expenseCategories:    []domain.CategoryReport{},
+		incomeCategories:     []domain.CategoryReport{},
+		investmentCategories: []domain.CategoryReport{},
+	}
 	// Track category budgets by category name
 	categoryBudgets := make(map[string]int64)
-	expenseCategories := []domain.CategoryReport{}
-	incomeCategories := []domain.CategoryReport{}
+	// Names of the investment categories seen
+	investments := make(map[string]bool)
 	// internal map to keep track of expense categories
 	expenseCategoryMap := map[string]domain.CategoryReport{}
 
 	// Load categories once; multi-month ranges can hold thousands of expenses.
 	allCategories, err := storage.GetCategories(ctx, userID)
 	if err != nil {
-		return expenseCategories, incomeCategories, incomeTotal, spendingTotal, err
+		return split, err
 	}
 	categoriesByID := make(map[int64]domain.Category, len(allCategories))
 	for _, c := range allCategories {
@@ -124,11 +139,11 @@ func splitByExpenseType(
 
 	for _, ex := range expenses {
 		categoryName := ""
+		isInvestment := false
 		if ex.CategoryID() != nil {
 			category, found := categoriesByID[*ex.CategoryID()]
 			if !found {
-				return expenseCategories, incomeCategories, incomeTotal, spendingTotal,
-					fmt.Errorf("category %d not found", *ex.CategoryID())
+				return split, fmt.Errorf("category %d not found", *ex.CategoryID())
 			}
 
 			if category.Name() == domain.ExcludeCategory {
@@ -142,29 +157,39 @@ func splitByExpenseType(
 				categoryName = category.Name()
 				// Store the budget for the whole range, not just one month.
 				categoryBudgets[categoryName] = category.MonthlyBudget() * int64(months)
+				isInvestment = category.Type() == domain.InvestmentCategory
 			}
 		}
 
-		switch ex.Type() {
-		case domain.ChargeType:
-			spendingTotal += ex.Amount()
-		case domain.IncomeType:
-			incomeTotal += ex.Amount()
+		switch {
+		case isInvestment:
+			split.invested += ex.Amount()
+			investments[categoryName] = true
+		case ex.Type() == domain.ChargeType:
+			split.spending += ex.Amount()
+		case ex.Type() == domain.IncomeType:
+			split.income += ex.Amount()
 		}
 		addExpenseToCategory(expenseCategoryMap, ex, categoryName)
 	}
 
 	for key, category := range expenseCategoryMap {
+		// Charges are a share of all spending, or of all investments.
+		chargeTotal := split.spending
+		if investments[key] {
+			chargeTotal = split.invested
+		}
+
 		// Calculate percentage of total
-		if category.Amount < 0 && spendingTotal < 0 {
-			// For expense categories
-			category.PercentageOfTotal = float64(category.Amount*-percentageOfTotal) / float64(spendingTotal*-1)
-			if incomeTotal > 0 {
-				category.PercentageOfIncome = float64(category.Amount*-percentageOfTotal) / float64(incomeTotal)
+		if category.Amount < 0 && chargeTotal < 0 {
+			// For expense and investment categories
+			category.PercentageOfTotal = float64(category.Amount*-percentageOfTotal) / float64(chargeTotal*-1)
+			if split.income > 0 {
+				category.PercentageOfIncome = float64(category.Amount*-percentageOfTotal) / float64(split.income)
 			}
-		} else if category.Amount > 0 && incomeTotal > 0 {
+		} else if category.Amount > 0 && split.income > 0 {
 			// For income categories
-			category.PercentageOfTotal = float64(category.Amount*percentageOfTotal) / float64(incomeTotal)
+			category.PercentageOfTotal = float64(category.Amount*percentageOfTotal) / float64(split.income)
 		}
 
 		// Find most recent transaction
@@ -201,17 +226,21 @@ func splitByExpenseType(
 			}
 		}
 
-		if category.Amount < 0 {
-			expenseCategories = append(expenseCategories, category)
-		} else {
-			incomeCategories = append(incomeCategories, category)
+		switch {
+		case investments[key]:
+			split.investmentCategories = append(split.investmentCategories, category)
+		case category.Amount < 0:
+			split.expenseCategories = append(split.expenseCategories, category)
+		default:
+			split.incomeCategories = append(split.incomeCategories, category)
 		}
 	}
 
-	sortByAmount(expenseCategories)
-	sortByAmount(incomeCategories)
+	sortByAmount(split.expenseCategories)
+	sortByAmount(split.incomeCategories)
+	sortByAmount(split.investmentCategories)
 
-	return expenseCategories, incomeCategories, incomeTotal, spendingTotal, nil
+	return split, nil
 }
 
 // sortByAmount orders categories by absolute amount, largest first,

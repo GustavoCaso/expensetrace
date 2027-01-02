@@ -1,12 +1,13 @@
 {{/* One ledger table of categories of a single type.
-     Expects a dict with Title, Type ("charge" or "income") and Categories. */}}
+     Expects a dict with Title, Type ("charge", "income" or "investment") and
+     Categories. */}}
 {{define "categories/section"}}
   {{$isCharge := eq .Type "charge"}}
   <section class="ledger-section" data-type="{{.Type}}" aria-labelledby="ledger-{{.Type}}">
     <h2 id="ledger-{{.Type}}" class="ledger-title">{{.Title}}</h2>
 
     {{if .Categories}}
-      {{/* Both tables share column widths so the numbers line up. */}}
+      {{/* All tables share column widths so the numbers line up. */}}
       <table class="ledger">
         <colgroup>
           <col class="col-name">
@@ -38,8 +39,8 @@
                   <a class="ledger-hint" href="/category/{{.ID}}">No matches yet</a>
                 {{end}}
               </td>
-              {{/* Zero stays grey; otherwise the app's expense/income color. */}}
-              <td class="num ledger-amount {{if eq .MonthAmount 0}}is-zero{{else if $isCharge}}expense{{else}}income{{end}}">
+              {{/* Zero stays grey; otherwise the type's color. */}}
+              <td class="num ledger-amount {{if eq .MonthAmount 0}}is-zero{{else if $isCharge}}expense{{else}}{{$.Type}}{{end}}">
                 {{formatMoney (abs .MonthAmount) "." ","}}&nbsp;€
               </td>
               {{if $isCharge}}
@@ -78,7 +79,7 @@
       </table>
     {{else}}
       <p class="ledger-empty">
-        No {{if $isCharge}}expense{{else}}income{{end}} categories yet.
+        No {{if $isCharge}}expense{{else}}{{.Type}}{{end}} categories yet.
         <a href="/category/new">Create a category</a>
       </p>
     {{end}}

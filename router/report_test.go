@@ -475,3 +475,45 @@ func TestHomeHandlerShareToggle(t *testing.T) {
 		})
 	}
 }
+
+func TestHomeHandlerInvestments(t *testing.T) {
+	logger := testutil.TestLogger(t)
+	s, user := testutil.SetupTestStorage(t, logger)
+	ctx := context.Background()
+
+	fundsID, err := s.CreateCategory(ctx, user.ID(), "Index funds", "broker", 0, domain.InvestmentCategory)
+	if err != nil {
+		t.Fatalf("Failed to create category: %v", err)
+	}
+
+	now := time.Now()
+	if _, err = s.InsertExpenses(ctx, user.ID(), []domain.Expense{
+		domain.NewExpense(0, "bank", "Salary", "EUR", 100000, now, domain.IncomeType, nil),
+		domain.NewExpense(0, "bank", "Broker", "EUR", -25000, now, domain.ChargeType, &fundsID),
+	}); err != nil {
+		t.Fatalf("Failed to insert test expenses: %v", err)
+	}
+
+	handler := New(s, logger)
+	for name, url := range map[string]string{
+		"range": "/",
+		"month": fmt.Sprintf("/?month=%d&year=%d", int(now.Month()), now.Year()),
+	} {
+		t.Run(name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, url, nil)
+			testutil.SetupAuthCookie(t, s, req, user, sessionCookieName, sessionDuration)
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+
+			body := w.Body.String()
+			for _, want := range []string{"Invested", "25.0% of income", "included in savings", "100.0% of income", ">250,00€<", "Index funds", "Share of total investments"} {
+				if !strings.Contains(body, want) {
+					t.Errorf("response missing %q", want)
+				}
+			}
+			if n := strings.Count(body, `class="share-toggle"`); n != 1 {
+				t.Errorf("got %d share toggles, want one shared by all sections", n)
+			}
+		})
+	}
+}

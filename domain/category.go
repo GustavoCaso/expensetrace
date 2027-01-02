@@ -23,13 +23,16 @@ const (
 	IncomeCategory
 	// AnyCategory holds both; only used by the exclude category.
 	AnyCategory
+	// InvestmentCategory holds charges that are money invested rather than
+	// spent; reports total them apart from spending.
+	InvestmentCategory
 )
 
 // Accepts reports whether an expense of type t can belong to a category of
 // this type.
 func (c CategoryType) Accepts(t ExpenseType) bool {
 	switch c {
-	case ChargeCategory:
+	case ChargeCategory, InvestmentCategory:
 		return t == ChargeType
 	case IncomeCategory:
 		return t == IncomeType
@@ -47,18 +50,22 @@ func (c CategoryType) String() string {
 		return "income"
 	case AnyCategory:
 		return "any"
+	case InvestmentCategory:
+		return "investment"
 	}
 	return "unknown"
 }
 
-// ParseCategoryType parses the user-selectable category types ("charge" or
-// "income"). An empty string defaults to charge.
+// ParseCategoryType parses the user-selectable category types ("charge",
+// "income" or "investment"). An empty string defaults to charge.
 func ParseCategoryType(s string) (CategoryType, error) {
 	switch s {
 	case "", "charge":
 		return ChargeCategory, nil
 	case "income":
 		return IncomeCategory, nil
+	case "investment":
+		return InvestmentCategory, nil
 	}
 	return ChargeCategory, fmt.Errorf("invalid category type %q", s)
 }
@@ -76,7 +83,7 @@ type EnhancedCategory struct {
 	// negative).
 	MonthAmount int64
 	// Budget is this month's budget status; Status is no_budget for income
-	// categories and charge categories without a budget.
+	// and investment categories and charge categories without a budget.
 	Budget BudgetInfo
 }
 
@@ -96,13 +103,14 @@ type CategoryFormData struct {
 
 type CategoriesViewData struct {
 	ViewBase
-	// ExpenseCategories and IncomeCategories are sorted by name; Excluded is
-	// the exclude category (nil if missing).
-	ExpenseCategories  []EnhancedCategory
-	IncomeCategories   []EnhancedCategory
-	Excluded           *EnhancedCategory
-	CategorizedCount   int
-	UncategorizedCount int
+	// The category lists are sorted by name; Excluded is the exclude category
+	// (nil if missing).
+	ExpenseCategories    []EnhancedCategory
+	IncomeCategories     []EnhancedCategory
+	InvestmentCategories []EnhancedCategory
+	Excluded             *EnhancedCategory
+	CategorizedCount     int
+	UncategorizedCount   int
 }
 
 type CategoryViewData struct {

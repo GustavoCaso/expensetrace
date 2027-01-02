@@ -3,6 +3,7 @@ package domain
 import (
 	"fmt"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 )
@@ -34,9 +35,9 @@ type CategoryReport struct {
 	Amount            int64     `json:"amount"`
 	Expenses          []Expense `json:"expenses"`
 	PercentageOfTotal float64   `json:"percentage_of_total"`
-	// PercentageOfIncome is an expense category's spending as a share of the
-	// period's total income. Zero for income categories or when there was no
-	// income. It can exceed 100 when a category outspends all income.
+	// PercentageOfIncome is an expense or investment category's amount as a
+	// share of the period's total income. Zero for income categories or when
+	// there was no income. It can exceed 100 when a category outspends all income.
 	PercentageOfIncome float64    `json:"percentage_of_income"`
 	LastTransaction    time.Time  `json:"last_transaction"`
 	AvgAmount          int64      `json:"average_amount"`
@@ -44,17 +45,25 @@ type CategoryReport struct {
 }
 
 type Report struct {
-	Title                 string           `json:"title"`
-	Spending              int64            `json:"spending"`
-	Income                int64            `json:"income"`
-	Savings               int64            `json:"savings"`
-	StartDate             time.Time        `json:"start_date"`
-	EndDate               time.Time        `json:"end_date"`
-	SavingsPercentage     float32          `json:"savings_percentage"`
+	Title string `json:"title"`
+	// Spending is the (negative) sum of charges, excluding investments.
+	Spending int64 `json:"spending"`
+	// Invested is the (negative) sum of charges in investment categories.
+	Invested int64 `json:"invested"`
+	Income   int64 `json:"income"`
+	// Savings is what is left of income after spending. It includes Invested.
+	Savings           int64     `json:"savings"`
+	StartDate         time.Time `json:"start_date"`
+	EndDate           time.Time `json:"end_date"`
+	SavingsPercentage float32   `json:"savings_percentage"`
+	// InvestedPercentage is Invested as a positive share of income; zero when
+	// there was no income.
+	InvestedPercentage    float32          `json:"invested_percentage"`
 	EarningsPerDay        int64            `json:"earnings_per_day"`
 	AverageSpendingPerDay int64            `json:"average_spending_per_day"`
 	ExpenseCategories     []CategoryReport `json:"expense_categories"`
 	IncomeCategories      []CategoryReport `json:"income_categories"`
+	InvestmentCategories  []CategoryReport `json:"investment_categories"`
 	// MonthCount is the number of calendar months the report covers (1 for a
 	// monthly report). Budgets are already scaled by it.
 	MonthCount int `json:"month_count"`
@@ -83,6 +92,7 @@ type MonthSummary struct {
 	Year              int
 	Income            int64
 	Spending          int64
+	Invested          int64
 	Savings           int64
 	SavingsPercentage float32
 	// HasData is false for months without any (non-excluded) transactions.
@@ -110,6 +120,7 @@ func (s SelectionReport) ChartData() []ChartDataPoint {
 			URL:               fmt.Sprintf("/?month=%d&year=%d", m.Month, m.Year),
 			Income:            m.Income,
 			Spending:          m.Spending,
+			Invested:          m.Invested,
 			Savings:           m.Savings,
 			SavingsPercentage: m.SavingsPercentage,
 		})
@@ -133,6 +144,7 @@ type ChartDataPoint struct {
 	URL               string  `json:"URL"`
 	Income            int64   `json:"Income"`
 	Spending          int64   `json:"Spending"`
+	Invested          int64   `json:"Invested"`
 	Savings           int64   `json:"Savings"`
 	SavingsPercentage float32 `json:"SavingsPercentage"`
 }
@@ -145,6 +157,11 @@ type HomeViewData struct {
 	ReportCard ReportCardData
 	Selection  *SelectionCardData
 	Period     PeriodSelector
+}
+
+// HasInvestments reports whether any charted month has investments.
+func (d HomeViewData) HasInvestments() bool {
+	return slices.ContainsFunc(d.ChartData, func(p ChartDataPoint) bool { return p.Invested != 0 })
 }
 
 // YearTab is one year preset in the reports period selector.
@@ -191,11 +208,11 @@ type ReportCardData struct {
 	OpenYear     int
 }
 
-// CategorySection groups the categories of one kind (expenses or income)
-// for the report card breakdown.
+// CategorySection groups the categories of one kind (expenses, income or
+// investments) for the report card breakdown.
 type CategorySection struct {
 	Title      string
-	Kind       string // "expense" or "income"; doubles as the CSS color class
+	Kind       string // "expense", "income" or "investment"; doubles as the CSS color class
 	Total      int64
 	Categories []CategoryReport
 }
@@ -217,6 +234,14 @@ func (r Report) CategorySections() []CategorySection {
 			Kind:       "income",
 			Total:      r.Income,
 			Categories: r.IncomeCategories,
+		})
+	}
+	if len(r.InvestmentCategories) > 0 {
+		sections = append(sections, CategorySection{
+			Title:      "Investments",
+			Kind:       "investment",
+			Total:      r.Invested,
+			Categories: r.InvestmentCategories,
 		})
 	}
 	return sections

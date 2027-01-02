@@ -168,9 +168,10 @@ func (s *Service) Range(ctx context.Context, userID int64, from, to time.Time) (
 			Year:              start.Year(),
 			Income:            rep.Income,
 			Spending:          rep.Spending,
+			Invested:          rep.Invested,
 			Savings:           rep.Savings,
 			SavingsPercentage: rep.SavingsPercentage,
-			HasData:           rep.Income != 0 || rep.Spending != 0,
+			HasData:           rep.Income != 0 || rep.Spending != 0 || rep.Invested != 0,
 		})
 	}
 

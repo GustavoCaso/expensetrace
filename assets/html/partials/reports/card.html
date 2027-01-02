@@ -15,6 +15,14 @@
         <span class="ledger-total-value {{if gt .Savings 0}}income{{else}}expense{{end}}">{{formatMoney .Savings "." ","}}€</span>
         <span class="ledger-total-note {{if gt .Savings 0}}income{{else}}expense{{end}}">{{printf "%.1f%%" .SavingsPercentage}} of income</span>
       </div>
+      {{if .Invested}}
+        <div class="ledger-total">
+          <span class="ledger-total-label">Invested</span>
+          <span class="ledger-total-value investment">{{formatMoney (abs .Invested) "." ","}}€</span>
+          <span class="ledger-total-note investment">{{printf "%.1f%%" .InvestedPercentage}} of income</span>
+          <span class="ledger-total-note">included in savings</span>
+        </div>
+      {{end}}
     </section>
 
     {{template "reports/categories" .}}

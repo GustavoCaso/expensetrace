@@ -220,7 +220,7 @@ func TestCategories(t *testing.T) {
 		),
 	}
 
-	expenseCategories, incomeCategories, totalIncome, totalSpending, err := splitByExpenseType(
+	split, err := splitByExpenseType(
 		context.Background(),
 		user.ID(),
 		s,
@@ -233,11 +233,11 @@ func TestCategories(t *testing.T) {
 	}
 
 	// Verify income and spending
-	if totalIncome != 5000678 {
-		t.Errorf("income = %v, want 5000678", totalIncome)
+	if split.income != 5000678 {
+		t.Errorf("income = %v, want 5000678", split.income)
 	}
-	if totalSpending != -370368 {
-		t.Errorf("spending = %v, want -370368", totalSpending)
+	if split.spending != -370368 {
+		t.Errorf("spending = %v, want -370368", split.spending)
 	}
 
 	// Verify categories
@@ -245,26 +245,26 @@ func TestCategories(t *testing.T) {
 	// Food
 	// income
 
-	if len(incomeCategories) != 1 {
-		t.Fatalf("income categories must be one. got: %d", len(incomeCategories))
+	if len(split.incomeCategories) != 1 {
+		t.Fatalf("income categories must be one. got: %d", len(split.incomeCategories))
 	}
 
-	for _, expense := range incomeCategories[0].Expenses {
+	for _, expense := range split.incomeCategories[0].Expenses {
 		if expense.Type() != domain.IncomeType {
 			t.Fatal("income category includes expense")
 		}
 	}
 
-	if len(expenseCategories) != 2 {
-		t.Fatalf("income categories must be two. got: %d", len(expenseCategories))
+	if len(split.expenseCategories) != 2 {
+		t.Fatalf("income categories must be two. got: %d", len(split.expenseCategories))
 	}
 
 	// Categories are ordered by amount, largest first
-	if expenseCategories[0].Name != "uncategorized charge" || expenseCategories[1].Name != "Food" {
+	if split.expenseCategories[0].Name != "uncategorized charge" || split.expenseCategories[1].Name != "Food" {
 		t.Fatalf(
 			"expense categories must be ordered by amount. got: %s, %s",
-			expenseCategories[0].Name,
-			expenseCategories[1].Name,
+			split.expenseCategories[0].Name,
+			split.expenseCategories[1].Name,
 		)
 	}
 
@@ -273,7 +273,7 @@ func TestCategories(t *testing.T) {
 		"Food":                 {},
 	}
 
-	for _, expenseCategory := range expenseCategories {
+	for _, expenseCategory := range split.expenseCategories {
 		_, ok := validExpenseCategories[expenseCategory.Name]
 		if !ok {
 			t.Fatalf("unexpected expense category %s", expenseCategory.Name)
@@ -405,17 +405,17 @@ func TestIncomeCategories(t *testing.T) {
 		domain.NewExpense(0, "bank", "gift", "EUR", 1000, date, domain.IncomeType, nil),
 	}
 
-	_, incomeCategories, totalIncome, _, err := splitByExpenseType(ctx, user.ID(), s, expenses, 1)
+	split, err := splitByExpenseType(ctx, user.ID(), s, expenses, 1)
 	if err != nil {
 		t.Fatalf("splitByExpenseType returned error: %s", err.Error())
 	}
 
-	if totalIncome != 351000 {
-		t.Errorf("income = %d, want 351000", totalIncome)
+	if split.income != 351000 {
+		t.Errorf("income = %d, want 351000", split.income)
 	}
 
 	got := map[string]int64{}
-	for _, c := range incomeCategories {
+	for _, c := range split.incomeCategories {
 		got[c.Name] = c.Amount
 		if c.Budget.Status != domain.BudgetStatusNoBudget {
 			t.Errorf("%s: budget status = %s, want no budget", c.Name, c.Budget.Status)
@@ -433,7 +433,71 @@ func TestIncomeCategories(t *testing.T) {
 	}
 
 	// Largest first.
-	if incomeCategories[0].Name != "Salary" {
-		t.Errorf("first income category = %s, want Salary", incomeCategories[0].Name)
+	if split.incomeCategories[0].Name != "Salary" {
+		t.Errorf("first income category = %s, want Salary", split.incomeCategories[0].Name)
+	}
+}
+
+func TestInvestmentCategories(t *testing.T) {
+	logger := testutil.TestLogger(t)
+	s, user := testutil.SetupTestStorage(t, logger)
+	ctx := context.Background()
+
+	fundsID, err := s.CreateCategory(ctx, user.ID(), "Index funds", "broker", 0, domain.InvestmentCategory)
+	if err != nil {
+		t.Fatalf("Error creating category: %s", err.Error())
+	}
+	pensionID, err := s.CreateCategory(ctx, user.ID(), "Pension", "pension", 0, domain.InvestmentCategory)
+	if err != nil {
+		t.Fatalf("Error creating category: %s", err.Error())
+	}
+
+	start := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	end := time.Date(2024, 1, 31, 0, 0, 0, 0, time.UTC)
+	charges := []domain.Expense{
+		domain.NewExpense(0, "bank", "rent", "EUR", -31000, start, domain.ChargeType, nil),
+		domain.NewExpense(0, "bank", "broker", "EUR", -30000, start, domain.ChargeType, &fundsID),
+		domain.NewExpense(0, "bank", "pension", "EUR", -10000, start, domain.ChargeType, &pensionID),
+	}
+	salary := domain.NewExpense(0, "bank", "salary", "EUR", 100000, start, domain.IncomeType, nil)
+
+	rep, err := generate(ctx, user.ID(), start, end, s, append([]domain.Expense{salary}, charges...))
+	if err != nil {
+		t.Fatalf("generate returned error: %s", err.Error())
+	}
+
+	if rep.Spending != -31000 || rep.Invested != -40000 {
+		t.Errorf("Spending/Invested = %d/%d, want -31000/-40000", rep.Spending, rep.Invested)
+	}
+	if rep.Savings != 69000 || rep.SavingsPercentage != 69 {
+		t.Errorf("Savings = %d (%v%%), want 69000 (69%%): investments count as savings",
+			rep.Savings, rep.SavingsPercentage)
+	}
+	if rep.InvestedPercentage != 40 {
+		t.Errorf("InvestedPercentage = %v, want 40", rep.InvestedPercentage)
+	}
+	if rep.AverageSpendingPerDay != 1000 {
+		t.Errorf("AverageSpendingPerDay = %d, want 1000 (investments excluded)", rep.AverageSpendingPerDay)
+	}
+
+	if len(rep.ExpenseCategories) != 1 || rep.ExpenseCategories[0].PercentageOfTotal != 100 {
+		t.Errorf("expense categories = %+v, want only the uncategorized charge at 100%%", rep.ExpenseCategories)
+	}
+	if len(rep.InvestmentCategories) != 2 {
+		t.Fatalf("len(InvestmentCategories) = %d, want 2", len(rep.InvestmentCategories))
+	}
+	funds := rep.InvestmentCategories[0]
+	if funds.Name != "Index funds" || funds.PercentageOfTotal != 75 || funds.PercentageOfIncome != 30 {
+		t.Errorf("first investment = %s %v%% of total %v%% of income, want Index funds 75%% 30%%",
+			funds.Name, funds.PercentageOfTotal, funds.PercentageOfIncome)
+	}
+
+	// Without income there is no meaningful share.
+	rep, err = generate(ctx, user.ID(), start, end, s, charges)
+	if err != nil {
+		t.Fatalf("generate returned error: %s", err.Error())
+	}
+	if rep.InvestedPercentage != 0 || rep.SavingsPercentage != 0 {
+		t.Errorf("percentages without income = %v/%v, want 0", rep.InvestedPercentage, rep.SavingsPercentage)
 	}
 }

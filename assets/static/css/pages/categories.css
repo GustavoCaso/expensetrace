@@ -63,8 +63,9 @@
   }
 }
 
-/* Income categories have no budget */
-.category-form:has(input[name="type"][value="income"]:checked) .budget-group {
+/* Only expense categories have a budget */
+.category-form:has(input[name="type"]:not([value="charge"]):checked) .budget-group,
+.category-form:not(:has(input[name="type"][value="investment"]:checked)) .investment-hint {
   display: none;
 }
 
@@ -86,9 +87,10 @@
   font-weight: var(--font-weight-semibold);
 }
 
-/* The type filter hides the other type's table (and the exclude note). */
-.ledger-page:has(.ledger-toolbar .type-filter input[value="charge"]:checked) .ledger-section[data-type="income"],
-.ledger-page:has(.ledger-toolbar .type-filter input[value="income"]:checked) .ledger-section[data-type="charge"],
+/* The type filter hides the other types' tables (and the exclude note). */
+.ledger-page:has(.ledger-toolbar .type-filter input[value="charge"]:checked) .ledger-section:not([data-type="charge"]),
+.ledger-page:has(.ledger-toolbar .type-filter input[value="income"]:checked) .ledger-section:not([data-type="income"]),
+.ledger-page:has(.ledger-toolbar .type-filter input[value="investment"]:checked) .ledger-section:not([data-type="investment"]),
 .ledger-page:has(.ledger-toolbar .type-filter input:not([value="all"]):checked) .ledger-excluded {
   display: none;
 }

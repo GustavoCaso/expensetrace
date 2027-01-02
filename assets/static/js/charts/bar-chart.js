@@ -1,8 +1,8 @@
 /**
  * Financial bar chart with savings line overlay
  *
- * Visualizes income, spending, and savings for the selected report range:
- * - Bar chart for income and spending
+ * Visualizes income, spending, investments, and savings for the selected report range:
+ * - Bar chart for income and spending, plus investments when the range has any
  * - Line graph for savings trend
  * - Interactive tooltips; clicking a month loads its report card
  * - Every month in the range fits the available width (no scrolling)
@@ -44,14 +44,25 @@ export function initializeBarChart() {
     colors: {
       income_stroke: '#177245',
       expense_stroke: '#B3402E',
+      investment_stroke: '#3B5B8C',
       income_fill: 'rgba(23, 114, 69, 0.45)',
       expense_fill: 'rgba(179, 64, 46, 0.45)',
+      investment_fill: 'rgba(59, 91, 140, 0.45)',
       savings: '#1D5C56',
       grid: '#DDE2DB',
       text: '#67766F',
       tooltip: 'rgba(22, 33, 31, 0.92)'
     }
   };
+
+  // Bars drawn for each month, left to right.
+  const series = [
+    { type: 'income', label: 'Income', value: point => point.Income },
+    { type: 'expense', label: 'Spending', value: point => point.Spending },
+  ];
+  if (chartData.some(point => point.Invested !== 0)) {
+    series.push({ type: 'investment', label: 'Invested', value: point => Math.abs(point.Invested) });
+  }
 
   // State management
   let hoverPoint = null;
@@ -68,7 +79,7 @@ export function initializeBarChart() {
     let maxValue = 0;
 
     data.forEach(point => {
-      maxValue = Math.max(maxValue, point.Income, Math.abs(point.Spending));
+      maxValue = Math.max(maxValue, ...series.map(s => Math.abs(s.value(point))));
     });
 
     // Add 10% margin; avoid a zero scale when the range has no data.
@@ -85,9 +96,9 @@ export function initializeBarChart() {
 
     // Split the width evenly between months, then size bars to fit their slot.
     const slotWidth = chartWidth / chartData.length;
-    const barWidth = Math.min(config.maxBarWidth, slotWidth * 0.32);
-    const barGap = Math.min(config.maxBarGap, slotWidth * 0.1);
-    const groupWidth = barWidth * 2 + barGap;
+    const barWidth = Math.min(config.maxBarWidth, slotWidth * 0.64 / series.length);
+    const barGap = Math.min(config.maxBarGap, slotWidth * 0.1 / (series.length - 1));
+    const groupWidth = barWidth * series.length + barGap * (series.length - 1);
 
     const maxValue = calculateScales(chartData);
 
@@ -141,41 +152,27 @@ export function initializeBarChart() {
         ctx.fillText(shortLabel(point.Month), slotCenter, config.padding.top + chartHeight + 25);
       }
 
-      // Calculate bar heights
-      const incomeHeight = point.Income * yScale;
-      const spendingHeight = Math.abs(point.Spending) * yScale;
+      // Draw one bar per series, keeping its bounds for hit detection
       const radius = Math.min(10, barWidth / 2);
+      point.bars = {};
+      point.barRadius = radius;
 
-      // Draw income bar
-      ctx.beginPath();
-      ctx.fillStyle = config.colors.income_fill;
-      const incomeBar = {
-        x: x,
-        y: config.padding.top + chartHeight - incomeHeight,
-        width: barWidth,
-        height: incomeHeight
-      };
-      ctx.roundRect(incomeBar.x, incomeBar.y, incomeBar.width, incomeBar.height, [radius, radius, 0, 0]);
-      ctx.fill();
+      series.forEach(({ type, value }, position) => {
+        const height = Math.abs(value(point)) * yScale;
+        const bar = {
+          x: x + position * (barWidth + barGap),
+          y: config.padding.top + chartHeight - height,
+          width: barWidth,
+          height
+        };
 
-      // Draw spending bar
-      ctx.beginPath();
-      ctx.fillStyle = config.colors.expense_fill;
-      const spendingBar = {
-        x: x + barWidth + barGap,
-        y: config.padding.top + chartHeight - spendingHeight,
-        width: barWidth,
-        height: spendingHeight
-      };
-      ctx.roundRect(spendingBar.x, spendingBar.y, spendingBar.width, spendingBar.height, [radius, radius, 0, 0]);
-      ctx.fill();
+        ctx.beginPath();
+        ctx.fillStyle = config.colors[`${type}_fill`];
+        ctx.roundRect(bar.x, bar.y, bar.width, bar.height, [radius, radius, 0, 0]);
+        ctx.fill();
 
-      // Store these for hit detection
-      point.bars = {
-        income: incomeBar,
-        spending: spendingBar,
-        radius
-      };
+        point.bars[type] = bar;
+      });
     });
 
     // Draw savings line
@@ -233,8 +230,8 @@ export function initializeBarChart() {
         ctx.lineWidth = 2;
       } else {
         const bar = point.bars[type];
-        const r = point.bars.radius;
-        ctx.strokeStyle = type === 'income' ? config.colors.income_stroke : config.colors.expense_stroke;
+        const r = point.barRadius;
+        ctx.strokeStyle = config.colors[`${type}_stroke`];
         ctx.lineWidth = 2;
         ctx.roundRect(bar.x, bar.y, bar.width, bar.height, [r, r, 0, 0]);
       }
@@ -270,30 +267,19 @@ export function initializeBarChart() {
         break;
       }
 
-      // Check income bar
-      const ib = point.bars.income;
-      if (x >= ib.x && x <= ib.x + ib.width &&
-        y >= ib.y && y <= ib.y + ib.height) {
-        hoverPoint = { point, type: 'income' };
+      // Check bars
+      const hit = series.find(({ type }) => {
+        const bar = point.bars[type];
+        return x >= bar.x && x <= bar.x + bar.width &&
+          y >= bar.y && y <= bar.y + bar.height;
+      });
+
+      if (hit) {
+        hoverPoint = { point, type: hit.type };
         found = true;
 
         tooltip.innerHTML = `<strong>${point.Month}</strong><br>
-                                  Income: ${formatMoney(point.Income)}`;
-        tooltip.style.left = `${e.clientX - rect.left}px`;
-        tooltip.style.top = `${e.clientY - rect.top - 60}px`;
-        tooltip.classList.add('visible');
-        break;
-      }
-
-      // Check spending bar
-      const sb = point.bars.spending;
-      if (x >= sb.x && x <= sb.x + sb.width &&
-        y >= sb.y && y <= sb.y + sb.height) {
-        hoverPoint = { point, type: 'spending' };
-        found = true;
-
-        tooltip.innerHTML = `<strong>${point.Month}</strong><br>
-                                  Spending: ${formatMoney(point.Spending)}`;
+                                  ${hit.label}: ${formatMoney(hit.value(point))}`;
         tooltip.style.left = `${e.clientX - rect.left}px`;
         tooltip.style.top = `${e.clientY - rect.top - 60}px`;
         tooltip.classList.add('visible');

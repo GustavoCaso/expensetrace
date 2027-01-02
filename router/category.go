@@ -93,6 +93,8 @@ func (c *categoryHandler) categoriesHandler(
 		switch cat.Type() {
 		case domain.IncomeCategory:
 			data.IncomeCategories = append(data.IncomeCategories, cat)
+		case domain.InvestmentCategory:
+			data.InvestmentCategories = append(data.InvestmentCategories, cat)
 		case domain.AnyCategory:
 			data.Excluded = &cat
 		case domain.ChargeCategory:
@@ -104,6 +106,7 @@ func (c *categoryHandler) categoriesHandler(
 	}
 	slices.SortFunc(data.ExpenseCategories, byName)
 	slices.SortFunc(data.IncomeCategories, byName)
+	slices.SortFunc(data.InvestmentCategories, byName)
 
 	data.CategorizedCount = categorizedCount
 	data.UncategorizedCount = uncategorizedCount

@@ -17,6 +17,12 @@
             <span class="legend-color expense-color"></span>
             <span class="legend-label">Spending</span>
         </div>
+        {{if .HasInvestments}}
+        <div class="legend-item">
+            <span class="legend-color investment-color"></span>
+            <span class="legend-label">Invested</span>
+        </div>
+        {{end}}
         <div class="legend-item">
             <span class="legend-color savings-color"></span>
             <span class="legend-label">Savings</span>

@@ -37,6 +37,10 @@
   background-color: var(--color-danger);
 }
 
+.investment-color {
+  background-color: var(--color-investment);
+}
+
 .savings-color {
   background-color: var(--color-primary);
 }
@@ -200,8 +204,17 @@
   margin-top: var(--spacing-10);
 }
 
-.report-details > .ledger-title {
+.report-details-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2) var(--spacing-4);
   margin-bottom: var(--spacing-4);
+}
+
+.report-details-header .ledger-title {
+  margin-bottom: 0;
 }
 
 .category-breakdown-grid {
@@ -305,6 +318,10 @@
 
 .income-fill {
   background-color: var(--color-success);
+}
+
+.investment-fill {
+  background-color: var(--color-investment);
 }
 
 .budget-dot {
@@ -472,6 +489,10 @@
   text-decoration: none;
 }
 
+.has-invested .month-table-row {
+  grid-template-columns: minmax(10rem, 1.5fr) repeat(3, minmax(0, 1fr)) 4.5rem minmax(0, 1fr);
+}
+
 .month-table-row> :not(:first-child) {
   text-align: right;
 }
@@ -538,6 +559,25 @@ a.month-table-row:focus-visible {
   color: var(--color-danger);
 }
 
+/* Six columns of money don't fit small tablets: drop the savings rate, use
+   smaller figures and let the best/worst tags wrap under the month. */
+@media (min-width: 641px) and (max-width: 800px) {
+  .has-invested .month-table-row {
+    grid-template-columns: minmax(7.5rem, 1fr) repeat(4, minmax(0, 1fr));
+    column-gap: var(--spacing-2);
+    font-size: var(--font-size-xs);
+  }
+
+  .has-invested .month-name {
+    flex-wrap: wrap;
+    row-gap: var(--spacing-0-5);
+  }
+
+  .has-invested .month-rate {
+    display: none;
+  }
+}
+
 @media (max-width: 640px) {
 
   .period-bar,
@@ -557,16 +597,15 @@ a.month-table-row:focus-visible {
     align-self: flex-end;
   }
 
-  .month-table-row {
+  .month-table-row,
+  .has-invested .month-table-row {
     grid-template-columns: 1fr auto;
     row-gap: var(--spacing-1);
     padding-inline: 0;
   }
 
   /* On phones show month + savings only; full figures live on the month card. */
-  .month-table-row> :nth-child(2):not(.month-nodata),
-  .month-table-row> :nth-child(3),
-  .month-table-row> :nth-child(5) {
+  .month-detail {
     display: none;
   }
 
@@ -575,15 +614,12 @@ a.month-table-row:focus-visible {
   }
 }
 
-/* Category share toggle: spending (default) vs income.
+/* Category share toggle: section total (default) vs income.
    State lives on <html data-share-basis>, set by share-toggle.js. */
-.share-toggle-row {
+.share-toggle-group {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
   gap: var(--spacing-2);
-  padding: var(--spacing-2) 0;
-  border-bottom: 1px solid var(--color-gray-200);
   font-size: var(--font-size-xs);
   color: var(--color-gray-500);
 }
@@ -627,8 +663,8 @@ a.month-table-row:focus-visible {
   display: none;
 }
 
-[data-share-basis="income"] .category-row-share .share-of-spending,
-[data-share-basis="income"] .category-row-bar .share-of-spending {
+[data-share-basis="income"] .category-row-share .share-of-total,
+[data-share-basis="income"] .category-row-bar .share-of-total {
   display: none;
 }
 

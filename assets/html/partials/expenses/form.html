@@ -98,6 +98,13 @@
           {{end}}
         {{end}}
       </optgroup>
+      <optgroup label="Investment categories" data-category-type="investment">
+        {{range .Categories}}
+          {{if eq .Type.String "investment"}}
+            <option value="{{.ID}}" {{if eq $.Expense.CategoryID .ID}}selected{{end}}>{{.Name}}</option>
+          {{end}}
+        {{end}}
+      </optgroup>
       <optgroup label="Income categories" data-category-type="income">
         {{range .Categories}}
           {{if eq .Type.String "income"}}

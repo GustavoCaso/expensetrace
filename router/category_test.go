@@ -1083,6 +1083,7 @@ func TestCategoriesPageLedger(t *testing.T) {
 		"name=Groceries&pattern=lidl&type=charge&monthly_budget=80",
 		"name=Bakery&pattern=bread&type=charge&monthly_budget=",
 		"name=Salary&pattern=payroll&type=income",
+		"name=Funds&pattern=broker&type=investment",
 	} {
 		req := httptest.NewRequest(http.MethodPost, "/category", strings.NewReader(form))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -1099,10 +1100,10 @@ func TestCategoriesPageLedger(t *testing.T) {
 	ensureNoErrorInTemplateResponse(t, "categories", io.NopCloser(strings.NewReader(html)))
 
 	sections := strings.Split(html, `class="ledger-section"`)
-	if len(sections) != 3 {
-		t.Fatalf("Expected expense and income sections, got %d", len(sections)-1)
+	if len(sections) != 4 {
+		t.Fatalf("Expected expense, income and investment sections, got %d", len(sections)-1)
 	}
-	expenses, income := sections[1], sections[2]
+	expenses, income, investments := sections[1], sections[2], sections[3]
 
 	// Expense categories sorted by name; Salary only in income.
 	if strings.Index(expenses, ">Bakery<") > strings.Index(expenses, ">Groceries<") {
@@ -1121,6 +1122,7 @@ func TestCategoriesPageLedger(t *testing.T) {
 		{expenses, `ledger-amount expense">`, "expense amounts are red"},
 		{expenses, `ledger-amount is-zero">`, "zero amounts stay grey"},
 		{income, `ledger-amount income">`, "income amounts are green"},
+		{investments, ">Funds<", "Funds is an investment"},
 		{html, "1 transaction needs a category.", "uncategorized prompt"},
 		{html, "are left out of reports.", "exclude footnote"},
 		{html, `<span>Expenses <span class="filter-count">2</span>`, "expense filter count"},

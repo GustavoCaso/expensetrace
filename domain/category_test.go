@@ -12,6 +12,8 @@ func TestCategoryTypeAccepts(t *testing.T) {
 		{ChargeCategory, IncomeType, false},
 		{IncomeCategory, ChargeType, false},
 		{IncomeCategory, IncomeType, true},
+		{InvestmentCategory, ChargeType, true},
+		{InvestmentCategory, IncomeType, false},
 		{AnyCategory, ChargeType, true},
 		{AnyCategory, IncomeType, true},
 	}
@@ -32,6 +34,7 @@ func TestParseCategoryType(t *testing.T) {
 		{"", ChargeCategory, false},
 		{"charge", ChargeCategory, false},
 		{"income", IncomeCategory, false},
+		{"investment", InvestmentCategory, false},
 		{"any", ChargeCategory, true}, // not user-selectable
 		{"0", ChargeCategory, true},
 	}
